@@ -303,8 +303,7 @@ localparam CONF_STR = {
 	"P1,Video Options;",
 	"P1ODE,Aspect Ratio,Original,Full screen,[ARC1],[ARC2];",
 	"P1OC,Orientation,Vert,Horz;",
-	"P1OB,HDMI Flip,Off,On;",
-	"P1OM,CRT Flip,Off,On;",
+	"P1OM,Flip Screen,Off,On;",
 	"P1OFH,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"-;",
 	"OR,Autosave NVRAM,Off,On;",
@@ -318,7 +317,7 @@ localparam CONF_STR = {
 	"P3O7A,V Center,0,-1,-2,-3,-4,-5,-6,-7,+7,+6,+5,+4,+3,+2,+1;",
 	"-;",
 	"H1P4,Game Options;",
-	"H1P4OIJ,Trackball Speed,Normal,Fast,Slow;",
+	"H1P4O[31:28],Trackball Speed,1.0x,0.75x,0.5x,0.25x,0.125x,1.25x,1.5x,2.0x,2.5x,3.0x,3.5x,4.0x,5.0x,6.0x,7.0x,8.0x;",
 	"H1-;",
 	// [MiSTer-DB9 BEGIN] - DB9/SNAC8 support
 	// [MiSTer-DB9-Pro BEGIN] - Saturn first
@@ -455,9 +454,10 @@ assign CLK_VIDEO = CLK_40M;   // HDMI needs the 40 MHz reference
 
 wire reset = RESET | status[0] | buttons[1] | ioctl_download;
 
-// game_id: latched from ioctl index 1 (single byte written by MRA)
+// game_id: byte 0 of the game-ID block (ioctl index 1, tools/gen_mra.py; the block's port bytes are not read: the
+// inputs below are the board's own wiring)
 always @(posedge CLK_20M) begin
-    if (ioctl_wr && ioctl_index == 8'd1)
+    if (ioctl_wr && ioctl_index == 8'd1 && ioctl_addr == 25'd0)
         game_id <= ioctl_dout;
 end
 // 00=Qix  01=ComplexX  02=SpaceDungeon  03=Kram  04=ZooKeep  05=Slither  06=ElecYoYo
@@ -571,7 +571,7 @@ wire [7:0]  r, g, b;
 wire horizontal = (game_id == 8'h03) | (game_id == 8'h04);  // Kram or Zoo Keeper
 wire rotate_ccw = 1;
 wire no_rotate  = (status[12] ^ horizontal) | direct_video;
-wire flip       = status[11];
+wire flip       = 1'b0;          // Flip Screen = the CRT Flip mechanism (status[22]); HDMI Flip retired (status[11] free)
 
 // --- Output aspect ratio: follow the GAME orientation, not status[12] alone ---
 // The image is landscape exactly when screen_rotate passes through, i.e. the
@@ -603,7 +603,8 @@ arcade_video #(256,24) arcade_video
 );
 
 // Slither trackball via ctl_mouse + ctl_tick + ctl_trackball (10-bit counters, Y up +,
-// Speed status[19:18]: Normal [8:1], Fast [7:0], Slow [9:2]; all sources on one clock are summed)
+// Trackball Speed status[31:28] (osd_sens / sens_fast, 16 steps, 0 = 1.0x = the old Normal; the 3-step speed input held
+// at Normal; status[19:18] retired); all sources on one clock are summed)
 wire       mouse_ev;
 wire [9:0] mouse_dx, mouse_dy;
 /* verilator lint_off UNUSED */
@@ -617,7 +618,7 @@ wire [7:0] trak_x, trak_y;
 ctl_trackball #(.CW(10), .OUT_W(8), .MOUSE_SH(0), .SPIN_SH(0), .STICK_RSH(3), .DPAD_STEP(10), .DZ(12), .LIVE_ANY(0)) u_trak
 (
 	.clk(CLK_20M), .reset(1'b0), .pause(pause_cpu), .rev(2'b10), .unit_sh(2'd0), .base_sh(4'd1),
-	.speed(status[19] ? 2'd2 : {1'b0, status[18]}),
+	.speed(2'd0), .osd_sens(status[30:28]), .sens_fast(status[31]),
 	.mouse_ev(mouse_ev), .mouse_dx(mouse_dx), .mouse_dy(mouse_dy), .spinner(9'd0), .quad_ce(2'b00), .quad_dir(2'b00),
 	.tick(trak_tick), .stick_en(1'b1), .stick(joystick_l_analog_0), .dpad({m_up1, m_down1, m_left1, m_right1}),
 	.x(trak_x), .y(trak_y), .dir(trak_dir)

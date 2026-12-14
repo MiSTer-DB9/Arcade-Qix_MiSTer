@@ -87,15 +87,20 @@ crtc6845sv_pool mc6845_0 (.CLOCK(clk_20m), .i(mc6845_0_i), .o(mc6845_0_o));
 chip_pool_pkg::mc68705p3_i_t mc68705p3_0_i;
 chip_pool_pkg::mc68705p3_o_t mc68705p3_0_o;
 
+logic [3:0] mcu_pc_out, mcu_pc_ddr;                  // P3: port C is 4 bits
+
 mc68705p3 #(.PB_LATCH_INIT(8'h00)) mc68705p3_0      // port B latch powers up $00: coin lockout / counter (PB6 / PB7) off at power-up (chip README)
 (
     .clk(clk_20m), .ce_4m(mc68705p3_0_i.ce_4m), .reset(mc68705p3_0_i.reset), .irq_n(mc68705p3_0_i.irq_n),
     .pa_in(mc68705p3_0_i.pa_in), .pa_out(mc68705p3_0_o.pa_out), .pa_latch_out(mc68705p3_0_o.pa_latch_out),
     .pa_wr_stb(mc68705p3_0_o.pa_wr_stb), .pb_in(mc68705p3_0_i.pb_in), .pb_out(mc68705p3_0_o.pb_out),
-    .pb_ddr(mc68705p3_0_o.pb_ddr), .pc_in(mc68705p3_0_i.pc_in), .pc_out(mc68705p3_0_o.pc_out),
-    .pc_ddr(mc68705p3_0_o.pc_ddr), .rom_wr(mc68705p3_0_i.rom_wr), .rom_addr(mc68705p3_0_i.rom_addr),
+    .pb_ddr(mc68705p3_0_o.pb_ddr), .pc_in(mc68705p3_0_i.pc_in[3:0]), .pc_out(mcu_pc_out),
+    .pc_ddr(mcu_pc_ddr), .pd_in(mc68705p3_0_i.pd_in), .an_in(mc68705p3_0_i.an_in),
+    .rom_wr(mc68705p3_0_i.rom_wr), .rom_addr(mc68705p3_0_i.rom_addr[10:0]),
     .rom_data(mc68705p3_0_i.rom_data)
 );
+assign mc68705p3_0_o.pc_out = {4'h0, mcu_pc_out};
+assign mc68705p3_0_o.pc_ddr = {4'h0, mcu_pc_ddr};
 
 genvar gc;
 generate

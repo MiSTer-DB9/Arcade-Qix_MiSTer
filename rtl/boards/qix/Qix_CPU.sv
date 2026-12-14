@@ -555,9 +555,11 @@ assign mcu_i.ce_4m    = mcu_ce_4m;
 assign mcu_i.irq_n    = mcu_irq_n;
 assign mcu_i.pa_in    = mcu_pa_cmd;
 assign mcu_i.pb_in    = mcu_pb_in;
-assign mcu_i.pc_in    = mcu_pc_in;
+assign mcu_i.pc_in    = {4'hF, mcu_pc_in};          // P3: port C is bits 3:0
 assign mcu_i.rom_wr   = mcu_rom_wr;
-assign mcu_i.rom_addr = mcu_rom_addr;
+assign mcu_i.rom_addr = {1'b0, mcu_rom_addr};
+assign mcu_i.pd_in    = 8'hFF;                       // R3-only fields of the pool type: tied (P3)
+assign mcu_i.an_in    = 32'hFFFFFFFF;
 assign mcu_i.rom_data = mcu_rom_data;
 
 assign mcu_pa_out     = mcu_o.pa_out;
